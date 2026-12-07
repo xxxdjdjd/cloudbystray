@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f5f7" />
+  <meta name="description" content="A calm, simple place for your files." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Cloud — Your files. Your space." />
+  <meta property="og:description" content="A calm, simple place for your files." />
+  <meta name="twitter:card" content="summary" />
+  <title>Cloud — Your files. Your space.</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230071e3'/%3E%3Cpath d='M22 45h21a10 10 0 0 0 1.6-19.9A13 13 0 0 0 20 28.2 8.5 8.5 0 0 0 22 45z' fill='white'/%3E%3C/svg%3E" />
+  <script>
+    /* Apply the saved (or system) theme before anything paints — no white flash. */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("cloud-theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="ambient" class="ambient" aria-hidden="true"></div>
+  <noscript><p style="padding:24px;font-family:sans-serif">Cloud needs JavaScript to run. Please enable it and reload.</p></noscript>
+  <div id="boot" class="boot" aria-label="Loading"><span class="spinner"></span></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ============================== SIGN IN ============================== -->
+  <main id="auth-screen" class="auth-screen hidden">
+    <nav class="topbar">
+      <a class="brand" href="/">cloud<span>.</span></a>
+      <div class="nav-right">
+        <span class="nav-note">A little more room for what matters.</span>
+        <button class="theme-toggle" type="button"></button>
+      </div>
+    </nav>
+
+    <section class="auth-hero">
+      <p class="eyebrow">YOUR PERSONAL CLOUD</p>
+      <h1><span class="line"><span>Your files.</span></span><br /><span class="line muted" style="--d:1"><span>Your space.</span></span></h1>
+      <p class="hero-copy">A simple, thoughtful home for the things you want to keep.</p>
+
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button class="tab active" id="login-tab" type="button" role="tab" aria-selected="true">Log in</button>
+          <button class="tab" id="signup-tab" type="button" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="auth-form" novalidate>
+          <label for="email">Email address</label>
+          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          <div class="label-row">
+            <label for="password">Password</label>
+            <button type="button" class="link-btn" id="forgot-btn">Forgot password?</button>
+          </div>
+          <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required />
+          <button class="primary-btn full" id="auth-submit" type="submit">Continue <span aria-hidden="true">→</span></button>
+          <p class="form-hint" id="auth-hint">Welcome back. Your files are waiting.</p>
+        </form>
+      </div>
+    </section>
+    <footer class="auth-footer">Private by default. Yours by design.</footer>
+  </main>
+
+  <!-- ============================== APP ============================== -->
+  <main id="app-screen" class="app-screen hidden">
+    <header class="topbar">
+      <a class="brand" href="#" id="brand-home">cloud<span>.</span></a>
+      <div class="nav-right">
+        <span id="user-email" class="user-email"></span>
+        <button class="theme-toggle" type="button"></button>
+        <button class="ghost-btn" id="sign-out" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <div id="setup-banner" class="setup-banner hidden" role="alert"></div>
+
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">YOUR PERSONAL SPACE</p>
+        <h1><span class="line"><span>Everything</span></span><br class="mobile-break" /> <span class="line" style="--d:1"><span>in its place.</span></span></h1>
+        <p class="hero-copy">Drag files anywhere on this page to upload them.</p>
+      </div>
+      <div class="welcome-actions">
+        <button class="secondary-btn" id="new-folder-btn" type="button" data-icon="folderPlus">New folder</button>
+        <button class="primary-btn" id="upload-btn" type="button" data-icon="upload">Upload</button>
+        <input id="file-input" type="file" multiple hidden />
+      </div>
+    </section>
+
+    <section class="storage-card" id="storage-card" data-reveal aria-label="Storage">
+      <div class="storage-head">
+        <div>
+          <p class="eyebrow">STORAGE</p>
+          <p class="storage-amount"><strong id="storage-used">0 B</strong> <span>of <span id="storage-limit">1 GB</span></span></p>
+        </div>
+        <p class="storage-counts" id="storage-counts"></p>
+      </div>
+      <div class="meter" id="storage-meter" role="progressbar" aria-label="Storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="meter-fill" id="storage-fill"></div>
+      </div>
+      <p class="storage-caption" id="storage-caption">Calculating…</p>
+    </section>
+
+    <section class="files-section">
+      <nav class="breadcrumbs" id="breadcrumbs" aria-label="Folder path"></nav>
+      <div class="section-heading" data-reveal>
+        <h2 id="view-title">All files</h2>
+        <div class="file-controls">
+          <div class="search-wrap">
+            <span class="search-ico" data-icon="search"></span>
+            <input id="search" type="search" placeholder="Search everything" aria-label="Search all files and folders" />
+          </div>
+          <select id="sort" aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name</option>
+            <option value="size">Largest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="loading" class="loading hidden"><span class="spinner"></span> Loading your files…</div>
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-art" data-icon="upload"></div>
+        <h3 id="empty-title">A fresh start.</h3>
+        <p id="empty-text">Your library is ready for its first file.</p>
+        <button class="secondary-btn" id="empty-upload" type="button">Choose files</button>
+      </div>
+      <div id="library" class="library"></div>
+    </section>
+
+    <footer class="app-footer"><span>Made for the things that matter.</span><span>cloud.</span></footer>
+  </main>
+
+  <!-- Drag & drop overlay -->
+  <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+    <div class="drop-card">
+      <div class="drop-icon" data-icon="upload"></div>
+      <strong>Drop to upload</strong>
+      <span id="drop-target">into All files</span>
+    </div>
+  </div>
+
+  <!-- Upload progress -->
+  <aside id="upload-panel" class="upload-panel hidden" aria-live="polite">
+    <div class="upload-head">
+      <strong id="upload-title">Uploading…</strong>
+      <button class="icon-btn" id="upload-close" type="button" aria-label="Hide uploads">×</button>
+    </div>
+    <div id="upload-list" class="upload-list"></div>
+  </aside>
+
+  <!-- Preview viewer -->
+  <div id="viewer" class="viewer hidden" role="dialog" aria-modal="true" aria-label="File preview" tabindex="-1">
+    <div class="viewer-bar">
+      <div class="viewer-title"><strong id="viewer-name"></strong><span id="viewer-meta"></span></div>
+      <div class="viewer-tools">
+        <button class="v-btn" id="viewer-download" type="button" aria-label="Download" title="Download" data-icon="download"></button>
+        <button class="v-btn" id="viewer-share" type="button" aria-label="Share link" title="Share link" data-icon="link"></button>
+        <button class="v-btn" id="viewer-close" type="button" aria-label="Close preview" title="Close" data-icon="close"></button>
+      </div>
+    </div>
+    <button class="v-nav prev" id="viewer-prev" type="button" aria-label="Previous file" data-icon="chevronL"></button>
+    <button class="v-nav next" id="viewer-next" type="button" aria-label="Next file" data-icon="chevron"></button>
+    <div class="viewer-stage" id="viewer-stage"></div>
+  </div>
+
+  <!-- Music player -->
+  <div id="player" class="player hidden" role="dialog" aria-modal="true" aria-label="Music player" tabindex="-1">
+    <div class="p-ambient" aria-hidden="true">
+      <div class="p-layer" id="p-layer-a"><div class="p-bg"></div><i class="p-blob b1"></i><i class="p-blob b2"></i><i class="p-blob b3"></i></div>
+      <div class="p-layer" id="p-layer-b"><div class="p-bg"></div><i class="p-blob b1"></i><i class="p-blob b2"></i><i class="p-blob b3"></i></div>
+      <div class="p-veil"></div>
+    </div>
+    <div class="p-bar">
+      <button class="v-btn" id="p-close" type="button" aria-label="Close player" title="Close" data-icon="chevronDown"></button>
+      <div class="p-bar-title"><span>NOW PLAYING</span><strong id="p-pos"></strong></div>
+      <div class="viewer-tools">
+        <button class="v-btn" id="p-queue-btn" type="button" aria-label="Up next" title="Up next" aria-expanded="false" data-icon="list"></button>
+        <button class="v-btn" id="p-full" type="button" aria-label="Full screen" title="Full screen" data-icon="expand"></button>
+        <button class="v-btn" id="p-download" type="button" aria-label="Download" title="Download" data-icon="download"></button>
+        <button class="v-btn" id="p-share" type="button" aria-label="Share link" title="Share link" data-icon="link"></button>
+      </div>
+    </div>
+    <div class="p-stage">
+      <div class="p-art-col" id="p-art-col">
+        <div class="p-art loading" id="p-art"><img class="p-cover" alt="" draggable="false" /><img class="p-cover" alt="" draggable="false" /></div>
+      </div>
+      <div class="p-panel">
+        <div class="p-info">
+          <h2 id="p-title" aria-live="polite"></h2>
+          <p id="p-sub"></p>
+        </div>
+        <div class="p-seek-row">
+          <span class="p-time" id="p-cur">0:00</span>
+          <input class="p-seek" id="p-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek" />
+          <span class="p-time" id="p-dur">0:00</span>
+        </div>
+        <div class="p-controls">
+          <button class="p-skip" id="p-prev" type="button" aria-label="Previous song" title="Previous" data-icon="prev"></button>
+          <button class="p-play" id="p-play" type="button" aria-label="Play" title="Play"><span class="i-play" data-icon="play"></span><span class="i-pause" data-icon="pause"></span><i class="p-ring"></i></button>
+          <button class="p-skip" id="p-next" type="button" aria-label="Next song" title="Next" data-icon="next"></button>
+        </div>
+        <div class="p-volume">
+          <button class="p-mini" id="p-mute" type="button" aria-label="Mute" title="Mute" data-icon="volume"></button>
+          <input class="p-vol" id="p-vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
+        </div>
+        <p class="p-msg" id="p-msg" role="status"></p>
+      </div>
+    </div>
+    <aside class="p-queue" id="p-queue" aria-label="Up next" aria-hidden="true">
+      <div class="p-queue-head"><strong>Up next</strong><button class="icon-btn" id="p-queue-close" type="button" aria-label="Close queue">×</button></div>
+      <ol class="p-queue-list" id="p-queue-list"></ol>
+    </aside>
+  </div>
+
+  <!-- Context menu -->
+  <div id="menu" class="menu hidden" role="menu"></div>
+
+  <!-- ============================== DIALOGS ============================== -->
+  <dialog id="share-dialog" class="modal">
+    <div class="modal-body">
+      <div class="modal-close-row"><button class="icon-btn" type="button" data-close aria-label="Close">×</button></div>
+      <div class="modal-symbol" data-icon="link"></div>
+      <p class="eyebrow">SHARE A FILE</p>
+      <h2>Pass it along.</h2>
+      <p class="modal-copy" id="share-description"></p>
+      <label for="share-expiry">Link expires after</label>
+      <select id="share-expiry">
+        <option value="3600">1 hour</option>
+        <option value="86400">1 day</option>
+        <option value="604800" selected>7 days</option>
+      </select>
+      <div id="share-result" class="share-result hidden">
+        <input id="share-url" readonly aria-label="Share link" />
+        <div class="share-buttons">
+          <button class="primary-btn" id="copy-share" type="button">Copy link</button>
+          <button class="secondary-btn hidden" id="native-share" type="button">Share…</button>
+        </div>
+      </div>
+      <button class="primary-btn full" id="create-share" type="button">Create share link <span aria-hidden="true">→</span></button>
+      <p class="fine-print">Anyone with the link can download this file until it expires. Keep it private if it contains sensitive information.</p>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal small-modal">
+    <div class="modal-body">
+      <p class="eyebrow" id="confirm-eyebrow">ARE YOU SURE?</p>
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p class="modal-copy" id="confirm-message"></p>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-close autofocus>Cancel</button>
+        <button class="danger-btn" id="confirm-ok" type="button">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="name-dialog" class="modal small-modal">
+    <form class="modal-body" id="name-form" novalidate>
+      <p class="eyebrow" id="name-eyebrow">NEW FOLDER</p>
+      <h2 id="name-title">Name your folder.</h2>
+      <label for="name-input" id="name-label">Name</label>
+      <input id="name-input" type="text" maxlength="255" autocomplete="off" autofocus />
+      <p class="field-error" id="name-error" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-close>Cancel</button>
+        <button class="primary-btn" id="name-submit" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="move-dialog" class="modal small-modal">
+    <form class="modal-body" id="move-form">
+      <p class="eyebrow">MOVE FILE</p>
+      <h2>Move to…</h2>
+      <p class="modal-copy" id="move-description"></p>
+      <label for="move-select">Destination</label>
+      <select id="move-select"></select>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-close>Cancel</button>
+        <button class="primary-btn" type="submit">Move</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog" class="modal small-modal">
+    <form class="modal-body" id="password-form" novalidate>
+      <p class="eyebrow">RESET PASSWORD</p>
+      <h2>Choose a new password.</h2>
+      <label for="password-new">New password</label>
+      <input id="password-new" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" autofocus />
+      <p class="field-error" id="password-error" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-close>Later</button>
+        <button class="primary-btn" id="password-submit" type="submit">Update password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="media.js"></script>
+  <script src="player.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
